@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  mysql-hotel:
+    image: mysql:8.0
+    container_name: hotel_restaurant_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: hotel123
+      MYSQL_DATABASE: hotel_rest
+      MYSQL_USER: hotel_user
+      MYSQL_PASSWORD: hotel_pass
+    ports:
+      - "3307:3306"
+    volumes:
+      # Script de creación de tablas
+      - ./docker/mysql/01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      # Datos de ejemplo
+      - ./docker/mysql/02-seed-data.sql:/docker-entrypoint-initdb.d/02-seed-data.sql
+      # Persistencia de datos
+      - mysql_data:/var/lib/mysql
+    networks:
+      - hotel-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # Opcional: phpMyAdmin para administrar la BD visualmente
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:5.2
+    container_name: hotel_phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql-hotel
+      PMA_PORT: 3306
+      PMA_USER: hotel_user
+      PMA_PASSWORD: hotel_pass
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql-hotel
+    networks:
+      - hotel-network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  hotel-network:
+    driver: bridge

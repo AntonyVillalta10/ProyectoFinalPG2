@@ -1,0 +1,343 @@
+import React, { useState, useEffect } from 'react';
+import { Button } from './ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Badge } from './ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Calendar, CalendarDays } from './ui/calendar';
+import { Textarea } from './ui/textarea';
+import { Room } from '../types';
+import { useAuth } from '../contexts/AuthContext';
+import { ImageWithFallback } from './figma/ImageWithFallback';
+import { Wifi, Coffee, Car, Waves, Users, Star, Crown } from 'lucide-react';
+import { toast } from 'sonner@2.0.3';
+
+export function RoomsPage() {
+  const { user } = useAuth();
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [showReservationDialog, setShowReservationDialog] = useState(false);
+  const [checkInDate, setCheckInDate] = useState<Date | undefined>(new Date());
+  const [checkOutDate, setCheckOutDate] = useState<Date | undefined>(new Date(Date.now() + 86400000));
+  const [guests, setGuests] = useState<number>(1);
+  const [specialRequests, setSpecialRequests] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  // Función para cargar habitaciones desde la API
+  const fetchRooms = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('http://localhost:3001/api/rooms');
+      const result = await response.json();
+      
+      if (result.success) {
+        // Mapear los datos de la API al formato que espera el frontend
+        const roomsFromAPI: Room[] = result.data.map((room: any) => ({
+          id: room.id,
+          number: room.number,
+          type: room.type,
+          capacity: room.capacity,
+          pricePerNight: room.pricePerNight || 1200,
+          amenities: room.amenities || ['WiFi', 'TV', 'Aire Acondicionado'],
+          isOccupied: room.isOccupied,
+          imageUrl: getImageForRoomType(room.type), // Función para asignar imagen según tipo
+          description: room.description || `Habitación ${room.type} - ${room.location}`
+        }));
+        setRooms(roomsFromAPI);
+      } else {
+        console.error('Error al cargar habitaciones:', result.message);
+        // Usar datos mock como fallback
+        loadMockRooms();
+      }
+    } catch (error) {
+      console.error('Error de conexión:', error);
+      // Usar datos mock como fallback
+      loadMockRooms();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Función para obtener imagen según el tipo de habitación
+  const getImageForRoomType = (type: string) => {
+    switch (type) {
+      case 'Premium':
+      case 'PREMIUM':
+      case 'Presidencial':
+        return 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1470&q=80';
+      case 'VIP':
+        return 'https://images.unsplash.com/photo-1590490360182-c33d57733427?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1474&q=80';
+      default:
+        return 'https://images.unsplash.com/photo-1618773928121-c32242e63f39?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1470&q=80';
+    }
+  };
+
+  // Función para cargar datos mock como fallback
+  const loadMockRooms = () => {
+    const mockRooms: Room[] = [
+      {
+        id: '1',
+        number: '101',
+        type: 'Básica',
+        capacity: 2,
+        pricePerNight: 1200,
+        amenities: ['WiFi', 'Aire Acondicionado', 'TV'],
+        isOccupied: false,
+        imageUrl: 'https://images.unsplash.com/photo-1618773928121-c32242e63f39?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1470&q=80',
+        description: 'Habitación básica confortable'
+      }
+    ];
+    setRooms(mockRooms);
+  };
+
+  useEffect(() => {
+    // Cargar habitaciones al montar el componente
+    fetchRooms();
+
+    // Configurar polling para actualizaciones en tiempo real cada 15 segundos
+    const interval = setInterval(() => {
+      fetchRooms();
+    }, 15000);
+
+    return () => clearInterval(interval);
+        imageUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1474&q=80',
+        description: 'Habitación espaciosa con excelentes amenidades y ubicación privilegiada.'
+      },
+      {
+        id: '6',
+        number: '302',
+        type: 'PREMIUM',
+        capacity: 4,
+        pricePerNight: 250,
+        amenities: ['WiFi', 'Aire Acondicionado', 'TV', 'Minibar', 'Balcón', 'Jacuzzi', 'Vista al mar'],
+        isOccupied: true,
+        imageUrl: 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1470&q=80',
+        description: 'La experiencia más lujosa con todas las comodidades premium.'
+      }
+    ];
+
+    setRooms(mockRooms);
+
+    // Simulate real-time updates
+    const interval = setInterval(() => {
+      setRooms(prevRooms => 
+        prevRooms.map(room => 
+          Math.random() > 0.9 ? { ...room, isOccupied: !room.isOccupied } : room
+        )
+      );
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const calculateTotalPrice = (room: Room, nights: number, guestCount: number) => {
+    let basePrice = room.pricePerNight * nights;
+    
+    // Extra charge for additional guests
+    if (guestCount > 2) {
+      basePrice += (guestCount - 2) * 20 * nights;
+    }
+    
+    return basePrice;
+  };
+
+  const handleReservationClick = (room: Room) => {
+    setSelectedRoom(room);
+    setShowReservationDialog(true);
+  };
+
+  const handleReservation = () => {
+    if (!selectedRoom || !checkInDate || !checkOutDate) return;
+    
+    const nights = Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24));
+    const totalPrice = calculateTotalPrice(selectedRoom, nights, guests);
+    
+    // Simulate reservation
+    toast.success(`¡Reservación confirmada! Total: $${totalPrice}`);
+    setShowReservationDialog(false);
+    setSelectedRoom(null);
+  };
+
+  const getRoomIcon = (type: Room['type']) => {
+    switch (type) {
+      case 'Básica': return <Star className="w-5 h-5" />;
+      case 'VIP': return <Crown className="w-5 h-5" />;
+      case 'PREMIUM': return <Crown className="w-5 h-5 text-yellow-500" />;
+    }
+  };
+
+  const getRoomColor = (type: Room['type']) => {
+    switch (type) {
+      case 'Básica': return 'bg-blue-100 text-blue-800';
+      case 'VIP': return 'bg-purple-100 text-purple-800';
+      case 'PREMIUM': return 'bg-yellow-100 text-yellow-800';
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white py-8" style={{ paddingTop: '100px' }}>
+      <div className="max-w-7xl mx-auto px-4">
+        <div className="text-center mb-12">
+          <h1 className="text-4xl text-blue-800 mb-4">
+            Nuestras Habitaciones
+          </h1>
+          <p className="text-xl text-slate-600 max-w-2xl mx-auto">
+            Descubre el confort perfecto para tu estadía. Disponibilidad actualizada en tiempo real.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {rooms.map((room) => (
+            <Card key={room.id} className="overflow-hidden hover:shadow-xl transition-all duration-300">
+              <div className="relative">
+                <ImageWithFallback
+                  src={room.imageUrl}
+                  alt={`Habitación ${room.number}`}
+                  className="w-full h-48 object-cover"
+                />
+                <div className="absolute top-4 left-4 flex space-x-2">
+                  <Badge className={getRoomColor(room.type)}>
+                    {getRoomIcon(room.type)}
+                    {room.type}
+                  </Badge>
+                  <Badge variant={room.isOccupied ? "destructive" : "default"}>
+                    {room.isOccupied ? 'Ocupada' : 'Disponible'}
+                  </Badge>
+                </div>
+                <div className="absolute top-4 right-4">
+                  <Badge variant="secondary" className="bg-white/90">
+                    #{room.number}
+                  </Badge>
+                </div>
+              </div>
+              
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <CardTitle className="text-blue-800">
+                      Habitación {room.type}
+                    </CardTitle>
+                    <CardDescription className="flex items-center mt-1">
+                      <Users className="w-4 h-4 mr-1" />
+                      Hasta {room.capacity} huéspedes
+                    </CardDescription>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-2xl text-blue-600">
+                      ${room.pricePerNight}
+                    </div>
+                    <div className="text-sm text-slate-500">por noche</div>
+                  </div>
+                </div>
+              </CardHeader>
+              
+              <CardContent>
+                <p className="text-slate-600 mb-4">{room.description}</p>
+                
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {room.amenities.map((amenity, index) => (
+                    <Badge key={index} variant="outline" className="text-xs">
+                      {amenity}
+                    </Badge>
+                  ))}
+                </div>
+                
+                <Button
+                  className="w-full"
+                  disabled={room.isOccupied}
+                  onClick={() => handleReservationClick(room)}
+                >
+                  {room.isOccupied ? 'No disponible' : 'Reservar ahora'}
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {/* Reservation Dialog */}
+        <Dialog open={showReservationDialog} onOpenChange={setShowReservationDialog}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Reservar Habitación {selectedRoom?.number}</DialogTitle>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Fecha de entrada</Label>
+                  <Input
+                    type="date"
+                    value={checkInDate?.toISOString().split('T')[0]}
+                    onChange={(e) => setCheckInDate(new Date(e.target.value))}
+                  />
+                </div>
+                <div>
+                  <Label>Fecha de salida</Label>
+                  <Input
+                    type="date"
+                    value={checkOutDate?.toISOString().split('T')[0]}
+                    onChange={(e) => setCheckOutDate(new Date(e.target.value))}
+                  />
+                </div>
+              </div>
+              
+              <div>
+                <Label>Número de huéspedes</Label>
+                <Select value={guests.toString()} onValueChange={(value) => setGuests(Number(value))}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {selectedRoom && Array.from({ length: selectedRoom.capacity }, (_, i) => (
+                      <SelectItem key={i + 1} value={(i + 1).toString()}>
+                        {i + 1} {i === 0 ? 'huésped' : 'huéspedes'}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label>Solicitudes especiales</Label>
+                <Textarea
+                  placeholder="¿Alguna solicitud especial para tu estadía?"
+                  value={specialRequests}
+                  onChange={(e) => setSpecialRequests(e.target.value)}
+                />
+              </div>
+              
+              {checkInDate && checkOutDate && selectedRoom && (
+                <div className="bg-blue-50 p-4 rounded-lg">
+                  <div className="flex justify-between items-center">
+                    <span>Total estimado:</span>
+                    <span className="text-xl text-blue-600">
+                      ${calculateTotalPrice(
+                        selectedRoom,
+                        Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24)),
+                        guests
+                      )}
+                    </span>
+                  </div>
+                  <div className="text-sm text-slate-600">
+                    {Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24))} noches
+                    {guests > 2 && ` • Cargo por huéspedes adicionales incluido`}
+                  </div>
+                </div>
+              )}
+              
+              <Button
+                onClick={handleReservation}
+                className="w-full bg-blue-600 hover:bg-blue-700"
+                disabled={!user}
+              >
+                {user ? 'Confirmar reservación' : 'Inicia sesión para reservar'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </div>
+  );
+}

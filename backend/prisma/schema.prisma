@@ -1,0 +1,333 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ========================================================
+// ROLES, PUESTO, USUARIO, CLIENTE
+// ========================================================
+
+model Rol {
+  rolId      Int      @id @default(autoincrement()) @map("ROL_ID") @db.UnsignedInt
+  nombreRol  String   @unique @map("NOMBRE_ROL") @db.VarChar(50)
+  permisos   String?  @map("PERMISOS") @db.Text
+  puestos    Puesto[]
+  
+  @@map("ROLES")
+}
+
+model Puesto {
+  puestoId      Int       @id @default(autoincrement()) @map("PUESTO_ID") @db.UnsignedInt
+  nombrePuesto  String    @unique @map("NOMBRE_PUESTO") @db.VarChar(50)
+  descripcion   String?   @map("DESCRIPCION") @db.Text
+  rolId         Int?      @map("ROL_ID") @db.UnsignedInt
+  rol           Rol?      @relation(fields: [rolId], references: [rolId])
+  usuarios      Usuario[]
+  
+  @@map("PUESTO")
+}
+
+model Usuario {
+  usuarioId       Int            @id @default(autoincrement()) @map("USUARIO_ID") @db.UnsignedInt
+  nombre          String         @map("NOMBRE") @db.VarChar(50)
+  apellido        String?        @map("APELLIDO") @db.VarChar(50)
+  email           String         @unique @map("EMAIL") @db.VarChar(100)
+  contrasenaHash  String         @map("CONTRASENA_HASH") @db.VarChar(255)
+  estado          EstadoUsuario  @default(Activo) @map("ESTADO")
+  fechaCreacion   DateTime       @default(now()) @map("FECHA_CREACION")
+  ultimoLogin     DateTime?      @map("ULTIMO_LOGIN")
+  puestoId        Int?           @map("PUESTO_ID") @db.UnsignedInt
+  puesto          Puesto?        @relation(fields: [puestoId], references: [puestoId])
+  reservaciones   Reservacion[]
+  comandas        Comanda[]
+  
+  @@map("USUARIO")
+}
+
+model Cliente {
+  clienteId       Int           @id @default(autoincrement()) @map("CLIENTE_ID") @db.UnsignedInt
+  nombre          String        @map("NOMBRE") @db.VarChar(50)
+  apellido        String?       @map("APELLIDO") @db.VarChar(50)
+  email           String        @unique @map("EMAIL") @db.VarChar(100)
+  contrasenaHash  String?       @map("CONTRASENA_HASH") @db.VarChar(255)
+  telefono        String?       @map("TELEFONO") @db.VarChar(20)
+  fechaRegistro   DateTime      @default(now()) @map("FECHA_REGISTRO")
+  notas           String?       @map("NOTAS") @db.Text
+  reservaciones   Reservacion[]
+  facturas        Factura[]
+  
+  @@map("CLIENTE")
+}
+
+// ========================================================
+// TIPO_HABITACION, HABITACION, TARIFA
+// ========================================================
+
+model TipoHabitacion {
+  tipoHabitacionId Int          @id @default(autoincrement()) @map("TIPO_HABITACION_ID") @db.UnsignedInt
+  nombre           String       @map("NOMBRE") @db.VarChar(50)
+  descripcion      String?      @map("DESCRIPCION") @db.Text
+  capacidadMax     Int?         @map("CAPACIDAD_MAX") @db.UnsignedInt
+  habitaciones     Habitacion[]
+  tarifas          Tarifa[]
+  
+  @@map("TIPO_HABITACION")
+}
+
+model Habitacion {
+  habitacionId      Int               @id @default(autoincrement()) @map("HABITACION_ID") @db.UnsignedInt
+  numero            String            @unique @map("NUMERO") @db.VarChar(10)
+  estado            EstadoHabitacion  @default(Disponible) @map("ESTADO")
+  ubicacion         String?           @map("UBICACION") @db.VarChar(100)
+  tipoHabitacionId  Int?              @map("TIPO_HABITACION_ID") @db.UnsignedInt
+  tipoHabitacion    TipoHabitacion?   @relation(fields: [tipoHabitacionId], references: [tipoHabitacionId])
+  reservaciones     Reservacion[]
+  
+  @@map("HABITACION")
+}
+
+model Tarifa {
+  tarifaId          Int              @id @default(autoincrement()) @map("TARIFA_ID") @db.UnsignedInt
+  nombre            String?          @map("NOMBRE") @db.VarChar(100)
+  precioNoche       Decimal          @map("PRECIO_NOCHE") @db.Decimal(10, 2)
+  fechaInicio       DateTime?        @map("FECHA_INICIO") @db.Date
+  fechaFin          DateTime?        @map("FECHA_FIN") @db.Date
+  tipoHabitacionId  Int?             @map("TIPO_HABITACION_ID") @db.UnsignedInt
+  tipoHabitacion    TipoHabitacion?  @relation(fields: [tipoHabitacionId], references: [tipoHabitacionId])
+  
+  @@map("TARIFA")
+}
+
+// ========================================================
+// MENÚ Y INVENTARIO
+// ========================================================
+
+model MenuProducto {
+  menuProductoId  Int           @id @default(autoincrement()) @map("MENU_PRODUCTO_ID") @db.UnsignedInt
+  nombre          String        @unique @map("NOMBRE") @db.VarChar(100)
+  descripcion     String?       @map("DESCRIPCION") @db.Text
+  precioVenta     Decimal       @map("PRECIO_VENTA") @db.Decimal(10, 2)
+  categoria       String?       @map("CATEGORIA") @db.VarChar(50)
+  disponible      Boolean       @default(true) @map("DISPONIBLE")
+  recetas         Receta[]
+  comandaItems    ComandaItem[]
+  
+  @@map("MENU_PRODUCTO")
+}
+
+model Inventario {
+  inventarioId   Int      @id @default(autoincrement()) @map("INVENTARIO_ID") @db.UnsignedInt
+  nombre         String   @unique @map("NOMBRE") @db.VarChar(100)
+  descripcion    String?  @map("DESCRIPCION") @db.Text
+  stock          Decimal  @default(0) @map("STOCK") @db.Decimal(12, 4)
+  unidadMedida   String?  @map("UNIDAD_MEDIDA") @db.VarChar(20)
+  stockMinimo    Decimal  @default(0) @map("STOCK_MINIMO") @db.Decimal(12, 4)
+  recetas        Receta[]
+  compraItems    CompraItem[]
+  
+  @@map("INVENTARIO")
+}
+
+model Receta {
+  recetaId           Int           @id @default(autoincrement()) @map("RECETA_ID") @db.UnsignedInt
+  menuProductoId     Int           @map("MENU_PRODUCTO_ID") @db.UnsignedInt
+  inventarioId       Int           @map("INVENTARIO_ID") @db.UnsignedInt
+  cantidadRequerida  Decimal       @default(0) @map("CANTIDAD_REQUERIDA") @db.Decimal(12, 4)
+  menuProducto       MenuProducto  @relation(fields: [menuProductoId], references: [menuProductoId])
+  inventario         Inventario    @relation(fields: [inventarioId], references: [inventarioId])
+  
+  @@map("RECETA")
+}
+
+// ========================================================
+// RESERVACIÓN
+// ========================================================
+
+model Reservacion {
+  reservacionId   Int              @id @default(autoincrement()) @map("RESERVACION_ID") @db.UnsignedInt
+  fechaReserva    DateTime         @default(now()) @map("FECHA_RESERVA")
+  fechaEntrada    DateTime         @map("FECHA_ENTRADA")
+  fechaSalida     DateTime         @map("FECHA_SALIDA")
+  numHuespedes    Int              @default(1) @map("NUM_HUESPEDES") @db.UnsignedInt
+  precioAcordado  Decimal?         @map("PRECIO_ACORDADO") @db.Decimal(10, 2)
+  estado          EstadoReserva    @default(Confirmada) @map("ESTADO")
+  clienteId       Int              @map("CLIENTE_ID") @db.UnsignedInt
+  habitacionId    Int              @map("HABITACION_ID") @db.UnsignedInt
+  usuarioId       Int?             @map("USUARIO_ID") @db.UnsignedInt
+  cliente         Cliente          @relation(fields: [clienteId], references: [clienteId])
+  habitacion      Habitacion       @relation(fields: [habitacionId], references: [habitacionId])
+  usuario         Usuario?         @relation(fields: [usuarioId], references: [usuarioId])
+  
+  @@map("RESERVACION")
+}
+
+// ========================================================
+// COMANDA y COMANDA_ITEM
+// ========================================================
+
+model Comanda {
+  comandaId     Int           @id @default(autoincrement()) @map("COMANDA_ID") @db.UnsignedInt
+  mesaNumero    Int?          @map("MESA_NUMERO")
+  fechaHora     DateTime      @default(now()) @map("FECHA_HORA")
+  estado        EstadoComanda @default(Abierta) @map("ESTADO")
+  usuarioId     Int?          @map("USUARIO_ID") @db.UnsignedInt
+  usuario       Usuario?      @relation(fields: [usuarioId], references: [usuarioId])
+  comandaItems  ComandaItem[]
+  
+  @@map("COMANDA")
+}
+
+model ComandaItem {
+  comandaItemId    Int          @id @default(autoincrement()) @map("COMANDA_ITEM_ID") @db.UnsignedInt
+  comandaId        Int          @map("COMANDA_ID") @db.UnsignedInt
+  menuProductoId   Int          @map("MENU_PRODUCTO_ID") @db.UnsignedInt
+  cantidad         Int          @default(1) @map("CANTIDAD") @db.UnsignedInt
+  precioUnitario   Decimal?     @map("PRECIO_UNITARIO") @db.Decimal(10, 2)
+  notas            String?      @map("NOTAS") @db.VarChar(255)
+  comanda          Comanda      @relation(fields: [comandaId], references: [comandaId])
+  menuProducto     MenuProducto @relation(fields: [menuProductoId], references: [menuProductoId])
+  
+  @@map("COMANDA_ITEM")
+}
+
+// ========================================================
+// PROVEEDOR, COMPRA, COMPRA_ITEM
+// ========================================================
+
+model Proveedor {
+  proveedorId Int      @id @default(autoincrement()) @map("PROVEEDOR_ID") @db.UnsignedInt
+  nombre      String   @map("NOMBRE") @db.VarChar(100)
+  rfc         String?  @map("RFC") @db.VarChar(20)
+  contacto    String?  @map("CONTACTO") @db.VarChar(100)
+  telefono    String?  @map("TELEFONO") @db.VarChar(20)
+  email       String?  @map("EMAIL") @db.VarChar(100)
+  compras     Compra[]
+  
+  @@map("PROVEEDOR")
+}
+
+model Compra {
+  compraId        Int          @id @default(autoincrement()) @map("COMPRA_ID") @db.UnsignedInt
+  folio           String?      @map("FOLIO") @db.VarChar(50)
+  fechaCompra     DateTime     @default(now()) @map("FECHA_COMPRA")
+  fechaRecepcion  DateTime?    @map("FECHA_RECEPCION")
+  total           Decimal?     @map("TOTAL") @db.Decimal(12, 2)
+  estado          EstadoCompra @default(Solicitada) @map("ESTADO")
+  proveedorId     Int?         @map("PROVEEDOR_ID") @db.UnsignedInt
+  proveedor       Proveedor?   @relation(fields: [proveedorId], references: [proveedorId])
+  compraItems     CompraItem[]
+  
+  @@map("COMPRA")
+}
+
+model CompraItem {
+  compraItemId   Int        @id @default(autoincrement()) @map("COMPRA_ITEM_ID") @db.UnsignedInt
+  compraId       Int        @map("COMPRA_ID") @db.UnsignedInt
+  inventarioId   Int        @map("INVENTARIO_ID") @db.UnsignedInt
+  cantidad       Decimal    @default(0) @map("CANTIDAD") @db.Decimal(12, 4)
+  costoUnitario  Decimal?   @map("COSTO_UNITARIO") @db.Decimal(12, 4)
+  compra         Compra     @relation(fields: [compraId], references: [compraId])
+  inventario     Inventario @relation(fields: [inventarioId], references: [inventarioId])
+  
+  @@map("COMPRA_ITEM")
+}
+
+// ========================================================
+// FACTURA, FACTURA_ITEM, PAGO
+// ========================================================
+
+model Factura {
+  facturaId     Int           @id @default(autoincrement()) @map("FACTURA_ID") @db.UnsignedInt
+  folio         String?       @unique @map("FOLIO") @db.VarChar(50)
+  fechaEmision  DateTime      @default(now()) @map("FECHA_EMISION")
+  subtotal      Decimal?      @map("SUBTOTAL") @db.Decimal(12, 2)
+  impuestos     Decimal?      @map("IMPUESTOS") @db.Decimal(12, 2)
+  total         Decimal?      @map("TOTAL") @db.Decimal(12, 2)
+  estado        EstadoFactura @default(Pendiente) @map("ESTADO")
+  clienteId     Int?          @map("CLIENTE_ID") @db.UnsignedInt
+  cliente       Cliente?      @relation(fields: [clienteId], references: [clienteId])
+  facturaItems  FacturaItem[]
+  pagos         Pago[]
+  
+  @@map("FACTURA")
+}
+
+model FacturaItem {
+  facturaItemId   Int      @id @default(autoincrement()) @map("FACTURA_ITEM_ID") @db.UnsignedInt
+  facturaId       Int      @map("FACTURA_ID") @db.UnsignedInt
+  descripcion     String?  @map("DESCRIPCION") @db.VarChar(255)
+  cantidad        Int      @default(1) @map("CANTIDAD") @db.UnsignedInt
+  precioUnitario  Decimal? @map("PRECIO_UNITARIO") @db.Decimal(12, 2)
+  subtotal        Decimal? @map("SUBTOTAL") @db.Decimal(12, 2)
+  factura         Factura  @relation(fields: [facturaId], references: [facturaId])
+  
+  @@map("FACTURA_ITEM")
+}
+
+model Pago {
+  pagoId      Int         @id @default(autoincrement()) @map("PAGO_ID") @db.UnsignedInt
+  facturaId   Int         @map("FACTURA_ID") @db.UnsignedInt
+  fechaPago   DateTime    @default(now()) @map("FECHA_PAGO")
+  monto       Decimal     @map("MONTO") @db.Decimal(12, 2)
+  metodoPago  MetodoPago? @map("METODO_PAGO")
+  referencia  String?     @map("REFERENCIA") @db.VarChar(100)
+  factura     Factura     @relation(fields: [facturaId], references: [facturaId])
+  
+  @@map("PAGO")
+}
+
+// ========================================================
+// ENUMS
+// ========================================================
+
+enum EstadoUsuario {
+  Activo
+  Inactivo
+}
+
+enum EstadoHabitacion {
+  Disponible
+  Ocupada
+  Limpieza
+  Mantenimiento
+}
+
+enum EstadoReserva {
+  Confirmada
+  CheckIn
+  CheckOut
+  Cancelada
+}
+
+enum EstadoComanda {
+  Abierta
+  Cerrada
+  Facturada
+  Cancelada
+}
+
+enum EstadoCompra {
+  Solicitada
+  Recibida
+  Cancelada
+}
+
+enum EstadoFactura {
+  Pagada
+  Pendiente
+  Parcial
+  Cancelada
+}
+
+enum MetodoPago {
+  Tarjeta
+  Efectivo
+  Transferencia
+}
